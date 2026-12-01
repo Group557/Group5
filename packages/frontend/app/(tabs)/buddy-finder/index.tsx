@@ -64,7 +64,7 @@ export default function BuddyFinderScreen() {
   const [canUndo, setCanUndo] = useState(false);
 
   const handleFiltersPress = () => {
-    router.push("/");
+    router.push("/buddy-finder/buddy-filters");
   };
 
   const handleMyProfilePress = () => {
