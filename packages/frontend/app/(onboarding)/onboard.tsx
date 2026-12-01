@@ -1,12 +1,7 @@
 import AgeForm from "@/components/onboarding/AgeForm";
 import GenderForm from "@/components/onboarding/GenderForm";
-import GoalForm from "@/components/onboarding/GoalForm";
 import HeightForm from "@/components/onboarding/HeightForm";
 import NameForm from "@/components/onboarding/NameForm";
-
-import AvailabilityForm from "@/components/onboarding/AvailabilityForm";
-import BodyAreasForm from "@/components/onboarding/BodyAreasForm";
-import ExperienceForm from "@/components/onboarding/ExperienceForm";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -23,22 +18,11 @@ import { styles } from "../../components/onboarding/styles";
 import { useAuth } from "../../context/AuthProvider";
 
 import type {
-  BodyFocusArea,
-  ExperienceLevel,
   Gender,
-  OnboardingStep,
-  PrimaryGoal
+  OnboardingStep
 } from "@/components/onboarding/types";
 
-import {
-  BODY_AREA_OPTIONS,
-  EXPERIENCE_OPTIONS,
-  GOAL_OPTIONS
-} from "@/components/onboarding/options";
-
 export default function Onboarding() {
-  const [primaryGoal, setPrimaryGoal] =
-    useState<PrimaryGoal | null>(null);
   // 1. Get session and refreshProfile from useAuth.
   const { session, refreshProfile } = useAuth();
 
@@ -57,50 +41,22 @@ export default function Onboarding() {
 
   const [gender, setGender] = useState<Gender | null>(null);
 
-  const [bodyFocusAreas, setBodyFocusAreas] = useState<
-    BodyFocusArea[]
-  >([]);
-
-  const [experienceLevel, setExperienceLevel] =
-    useState<ExperienceLevel | null>(null);
-
-  const [workoutDaysPerWeek, setWorkoutDaysPerWeek] = useState<
-    number | null
-  >(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const submittingRef = useRef(false);
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [currentStep]);
 
-  const needsBodyAreas =
-    primaryGoal === "build_muscle" ||
-    primaryGoal === "improve_strength";
-
   const steps: OnboardingStep[] = [
     "name",
     "age",
     "height",
-    "gender",
-    "goal"
+    "gender"
   ];
-
-  if (needsBodyAreas) {
-    steps.push("bodyAreas");
-  }
-
-  steps.push("experience", "availability");
 
   const currentStepIndex = steps.indexOf(currentStep);
   const totalSteps = steps.length;
   const isLastStep = currentStepIndex === totalSteps - 1;
-  const isOptionalStep =
-    currentStep === "age" ||
-    currentStep === "height" ||
-    currentStep === "gender";
-
-  const isPersonalInfoStep =
-    currentStep === "name" || isOptionalStep;
 
   function goToStep(step: OnboardingStep) {
     Keyboard.dismiss();
@@ -117,41 +73,7 @@ export default function Onboarding() {
       goToStep(previousStep);
     }
   }
-  function handleGoalSelect(goal: PrimaryGoal) {
-    setPrimaryGoal(goal);
-    setMessage("");
 
-    const goalUsesBodyAreas =
-      goal === "build_muscle" || goal === "improve_strength";
-
-    if (!goalUsesBodyAreas) {
-      setBodyFocusAreas([]);
-    }
-  }
-
-  function handleBodyAreaToggle(area: BodyFocusArea) {
-    setMessage("");
-
-    setBodyFocusAreas((previous) => {
-      if (area === "full_body") {
-        return previous.includes("full_body")
-          ? []
-          : ["full_body"];
-      }
-
-      const specificAreas = previous.filter(
-        (selectedArea) => selectedArea !== "full_body"
-      );
-
-      if (specificAreas.includes(area)) {
-        return specificAreas.filter(
-          (selectedArea) => selectedArea !== area
-        );
-      }
-
-      return [...specificAreas, area];
-    });
-  }
   function validateStep(step: OnboardingStep): string | null {
     switch (step) {
       case "name":
@@ -190,53 +112,6 @@ export default function Onboarding() {
           gender === "female"
           ? null
           : "Select Male or Female, or leave it unselected.";
-
-      case "goal":
-        return GOAL_OPTIONS.some(
-          (option) => option.value === primaryGoal
-        )
-          ? null
-          : "Please select your main fitness goal.";
-
-      case "bodyAreas": {
-        if (!needsBodyAreas) return null;
-
-        const allAreasValid = bodyFocusAreas.every((area) =>
-          BODY_AREA_OPTIONS.some(
-            (option) => option.value === area
-          )
-        );
-
-        const hasDuplicates =
-          new Set(bodyFocusAreas).size !==
-          bodyFocusAreas.length;
-
-        const mixesFullBody =
-          bodyFocusAreas.includes("full_body") &&
-          bodyFocusAreas.length > 1;
-
-        return bodyFocusAreas.length > 0 &&
-          allAreasValid &&
-          !hasDuplicates &&
-          !mixesFullBody
-          ? null
-          : "Choose Full body or at least one specific area.";
-      }
-
-      case "experience":
-        return EXPERIENCE_OPTIONS.some(
-          (option) => option.value === experienceLevel
-        )
-          ? null
-          : "Please select your workout experience.";
-
-      case "availability":
-        return workoutDaysPerWeek !== null &&
-          Number.isInteger(workoutDaysPerWeek) &&
-          workoutDaysPerWeek >= 1 &&
-          workoutDaysPerWeek <= 7
-          ? null
-          : "Please select between 1 and 7 workout days.";
     }
   }
 
@@ -301,12 +176,6 @@ export default function Onboarding() {
               ? null
               : Number(heightInput.trim()),
           gender,
-          primary_goal: primaryGoal,
-          body_focus_areas: needsBodyAreas
-            ? bodyFocusAreas
-            : null,
-          experience_level: experienceLevel,
-          workout_days_per_week: workoutDaysPerWeek,
           onboarded: true
         })
         .eq("id", session.user.id)
@@ -371,40 +240,6 @@ export default function Onboarding() {
         )}
         {currentStep === "gender" && (
           <GenderForm gender={gender} onChange={setGender} />
-        )}
-        {currentStep === "goal" && (
-          <GoalForm
-            primaryGoal={primaryGoal}
-            onChange={handleGoalSelect}
-          />
-        )}
-
-        {currentStep === "bodyAreas" && (
-          <BodyAreasForm
-            selectedAreas={bodyFocusAreas}
-            onToggle={handleBodyAreaToggle}
-          />
-        )}
-
-        {currentStep === "experience" && (
-          <ExperienceForm
-            value={experienceLevel}
-            onChange={(value) => {
-              setExperienceLevel(value);
-              setMessage("");
-            }}
-          />
-        )}
-
-        {currentStep === "availability" && (
-          <AvailabilityForm
-            value={workoutDaysPerWeek}
-            onChange={(value) => {
-              setWorkoutDaysPerWeek(value);
-              setMessage("");
-            }}
-            disabled={saving}
-          />
         )}
         <View style={styles.navigation}>
           {currentStepIndex > 0 && (
