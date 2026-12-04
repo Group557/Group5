@@ -1,4 +1,4 @@
-import { filterExercises } from "./exerciseFiltering";
+import { filterExercises } from "../../exerciseFiltering";
 
 test("filters exercises by a typed exercise name", () => {
   // Arrange
