@@ -8,6 +8,7 @@ import {
   type ReactNode
 } from "react";
 import { supabase } from "../../../utils/supabase";
+import { getOnboardingStatus } from "../services/profile";
 
 type AuthConextValue = {
   session: Session | null;
@@ -74,28 +75,16 @@ export default function AuthProvider({
 
     async function loadProfile(id: string) {
       try {
-        const { data: profile, error: queryError } =
-          await supabase
-            .from("profiles")
-            .select("onboarded")
-            .eq("id", id)
-            .single();
+        const onboarded = await getOnboardingStatus(id);
 
         if (
           cancelled ||
           requestVersion !== refreshRequestVersion.current
-        )
+        ) {
           return;
+        }
 
-        if (queryError) {
-          setError(queryError.message);
-          return;
-        }
-        if (!profile) {
-          setError("profile not found");
-          return;
-        }
-        setOnboarded(profile.onboarded);
+        setOnboarded(onboarded);
       } catch {
         if (
           !cancelled &&
@@ -130,25 +119,13 @@ export default function AuthProvider({
     // TODO: Fetch this user's "onboarded" value from "profiles".
     // This is the same database query used in step 5.
     try {
-      const { data: profile, error: queryError } =
-        await supabase
-          .from("profiles")
-          .select("onboarded")
-          .eq("id", userId)
-          .single();
+      const onboarded = await getOnboardingStatus(userId);
 
       if (requestVersion !== refreshRequestVersion.current) {
         return;
       }
-      if (queryError) {
-        setError(queryError.message);
-        return;
-      }
-      if (!profile) {
-        setError("Your profile could not be found.");
-        return;
-      }
-      setOnboarded(profile.onboarded);
+
+      setOnboarded(onboarded);
     } catch {
       if (requestVersion === refreshRequestVersion.current) {
         setError(

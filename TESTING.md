@@ -12,11 +12,13 @@
 
 ## System Tests
 
-    1. npx supabase start
-    2. (Input URL, ANON_KEY, and SERVICE_ROLE_KEY in .env.test)
+    1. From the project root:
+    npx supabase --workdir packages/backend start
+    2. Configure the test environment variables.
     3. cd packages/frontend
     4. npx jest --config jest.system.config.js
-    5. npx supabase stop
+    5. cd ../..
+    6. npx supabase --workdir packages/backend stop
 
 # 3. Testing Levels
 
