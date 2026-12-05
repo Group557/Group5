@@ -69,29 +69,29 @@ type SaveWorkoutInput = {
     }
   }
   export async function getSavedWorkouts(userId: string) {
-    return supabase
-      .from("workouts")
-      .select(`
+  return supabase
+    .from("workouts")
+    .select(`
+      id,
+      workout_name,
+      performed_at,
+      weight_unit,
+      exercises:workout_exercises (
         id,
-        workout_name,
-        performed_at,
-        weight_unit,
-        exercises:workout_exercises (
+        position,
+        exercise:exercises (
+          exercise_name
+        ),
+        sets:workout_sets (
           id,
           position,
-          exercise:exercises (
-            exercise_name
-          ),
-          sets:workout_sets (
-            id,
-            position,
-            reps,
-            weight
-          )
+          reps,
+          weight
         )
-      `)
-      .eq("user_id", userId)
-      .order("performed_at", { ascending: false })
-      .order("id", { ascending: false })
-      .returns<SavedWorkout[]>();
-  }
+      )
+    `)
+    .eq("user_id", userId)
+    .order("performed_at", { ascending: false })
+    .order("id", { ascending: false })
+    .returns<SavedWorkout[]>();
+}
