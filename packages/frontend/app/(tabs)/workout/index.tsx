@@ -1,4 +1,11 @@
+import ScreenHeader from "@/components/ui/ScreenHeader";
+import { globalStyles } from "@/constants/globalStyles";
+import { palette } from "@/constants/theme";
 import { useAuth } from "@/context/AuthProvider";
+import {
+  getWorkoutExerciseVisibility,
+  toggleWorkoutExerciseVisibility
+} from "@/utils/workoutExerciseVisibility";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
@@ -11,39 +18,11 @@ import {
   Text,
   View
 } from "react-native";
-import { supabase } from "../../../../../utils/supabase";
-
-import ScreenHeader from "@/components/ui/ScreenHeader";
-import { globalStyles } from "@/constants/globalStyles";
-import { palette } from "@/constants/theme";
 import {
-  getWorkoutExerciseVisibility,
-  toggleWorkoutExerciseVisibility
-} from "@/utils/workoutExerciseVisibility";
-
-type SavedSet = {
-  id: number;
-  position: number;
-  reps: number;
-  weight: number;
-};
-
-type SavedWorkoutExercise = {
-  id: number;
-  position: number;
-  exercise: {
-    exercise_name: string;
-  } | null;
-  sets: SavedSet[];
-};
-
-type SavedWorkout = {
-  id: number;
-  workout_name: string;
-  performed_at: string;
-  weight_unit: string;
-  exercises: SavedWorkoutExercise[];
-};
+  deleteSavedWorkout,
+  getSavedWorkouts,
+  type SavedWorkout
+} from "../../../services/workout";
 
 function calculateVolume(workout: SavedWorkout): number {
   return workout.exercises.reduce(
@@ -93,33 +72,8 @@ export default function WorkoutHomePage() {
         }
 
         try {
-          const { data, error } = await supabase
-            .from("workouts")
-            .select(
-              `
-              id,
-              workout_name,
-              performed_at,
-              weight_unit,
-              exercises:workout_exercises (
-                id,
-                position,
-                exercise:exercises (
-                  exercise_name
-                ),
-                sets:workout_sets (
-                  id,
-                  position,
-                  reps,
-                  weight
-                )
-              )
-            `
-            )
-            .eq("user_id", userId)
-            .order("performed_at", { ascending: false })
-            .order("id", { ascending: false })
-            .returns<SavedWorkout[]>();
+          const { data, error } =
+            await getSavedWorkouts(userId);
 
           if (!active) return;
 
@@ -176,23 +130,7 @@ export default function WorkoutHomePage() {
     setDeletingWorkoutId(workout.id);
 
     try {
-      const { data, error } = await supabase
-        .from("workouts")
-        .delete()
-        .eq("id", workout.id)
-        .eq("user_id", userId)
-        .select("id");
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
-      if (!data?.length) {
-        throw new Error(
-          "This workout could not be deleted. Refresh and try again."
-        );
-      }
-
+      await deleteSavedWorkout(workout.id, userId);
       setWorkouts((current) =>
         current.filter((item) => item.id !== workout.id)
       );

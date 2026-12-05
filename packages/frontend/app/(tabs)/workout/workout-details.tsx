@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { globalStyles } from "@/constants/globalStyles";
 import { palette } from "@/constants/theme";
 import { useWorkoutDraft } from "@/context/WorkoutDraftProvider";
-import { supabase } from "../../../../../utils/supabase";
+import { saveCompletedWorkout } from "../../../services/workout";
 
 // Move CATEGORIES here.
 const CATEGORIES = [
@@ -114,16 +114,13 @@ export default function WorkoutDetailsScreen() {
       }))
     }));
 
-    const { data, error } = await supabase.rpc(
-      "save_completed_workout",
-      {
-        p_request_id: requestId,
-        p_name: workoutName.trim(),
-        p_exercises: exercises,
-        p_category: category || null,
-        p_notes: description.trim() || null
-      }
-    );
+    const { data, error } = await saveCompletedWorkout({
+      requestId,
+      name: workoutName,
+      exercises,
+      category,
+      description
+    });
 
     setSaving(false);
 
