@@ -12,14 +12,11 @@ import {
   TextInput,
   View
 } from "react-native";
-import { supabase } from "../../../../utils/supabase";
-
-export type Exercise = {
-  id: number;
-  exercise_name: string;
-  exercise_category: string | null;
-  image_paths: string[];
-};
+import {
+  getExerciseImageUrl,
+  getLibraryExercises,
+  type Exercise
+} from "../../services/exercise";
 
 type props = {
   selectedExercises: Exercise[];
@@ -46,13 +43,8 @@ export default function AddExerciseModal({
 
     async function fetchExercises() {
       try {
-        const { data, error: fetchError } = await supabase
-          .from("exercises")
-          .select(
-            "id, exercise_name, exercise_category,image_paths"
-          )
-          .eq("is_library", true)
-          .order("exercise_name");
+        const { data, error: fetchError } =
+          await getLibraryExercises();
 
         if (!active) return;
         if (fetchError) {
@@ -158,9 +150,7 @@ export default function AddExerciseModal({
                 const imagePath = item.image_paths[0];
 
                 const imageUrl = imagePath
-                  ? supabase.storage
-                      .from("exercise-images")
-                      .getPublicUrl(imagePath).data.publicUrl
+                  ? getExerciseImageUrl(imagePath)
                   : null;
 
                 return (

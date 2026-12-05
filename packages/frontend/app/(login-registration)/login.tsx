@@ -1,5 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
+import { getOnboardingStatus } from "../../services/profile";
+
 import {
   Pressable,
   StyleSheet,
@@ -7,11 +9,8 @@ import {
   TextInput,
   View
 } from "react-native";
-import { supabase } from "../../../../utils/supabase";
+import { register, signIn } from "../../services/auth";
 
-async function Login() {
-  //pass
-}
 export default function HomeScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,34 +18,30 @@ export default function HomeScreen() {
 
   //route user to either onboarding or dashboard depending on their onboarded status
   /*Send the token from FE to BE on authenticated calls (22-26)*/
+  //refactored code to use the getOnboardingStatus function from profile.ts
   async function routeUser(userID: string) {
-    const { data: profile, error } = await supabase
-      .from("profiles")
-      .select("onboarded")
-      .eq("id", userID)
-      .single();
-
-    /*BE handles successful and unauthorized requests*/
-    if (error) {
-      console.error(error.message);
-      setMessage(error.message);
-      return;
-    }
-    if (profile?.onboarded) {
-      router.replace("/home");
-    } else {
-      router.replace("/(onboarding)/onboard");
+    try {
+      const onboarded = await getOnboardingStatus(userID);
+      if (onboarded) {
+        router.replace("/home");
+      } else {
+        router.replace("/(onboarding)/onboard");
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "An unknown error occurred.";
+      setMessage(message);
     }
   }
+
   //registering user
   async function handleRegister() {
     setMessage("");
     /*Store the token on the client side. Supabase stores tokens for us */
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password
-      });
+      const { data, error } = await register(email, password);
       if (error) {
         setMessage(error.message);
         console.log("You got a supabase Error");
@@ -68,11 +63,7 @@ export default function HomeScreen() {
   async function handleSignIn() {
     setMessage("");
 
-    const { data, error } =
-      await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password
-      });
+    const { data, error } = await signIn(email, password);
 
     if (error) {
       setMessage(error.message);

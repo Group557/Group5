@@ -1,4 +1,4 @@
-import type { Exercise } from "@/components/workout/add_exercise_modal";
+import type { Exercise } from "@/services/exercise";
 import * as Crypto from "expo-crypto";
 
 import {
