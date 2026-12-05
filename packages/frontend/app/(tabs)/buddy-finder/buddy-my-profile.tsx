@@ -1,6 +1,8 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
+  ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -21,16 +23,18 @@ import {
   space,
   text
 } from "@/constants/theme";
+import { useAuth } from "@/context/AuthProvider";
+import {
+  getBuddyProfile,
+  saveMyBuddyCard
+} from "@/utils/buddyProfile";
+import { supabase } from "../../../../../utils/supabase";
 
-/** Photo frame is 500 wide by 530 long, matching Buddy Finder. */
 const PHOTO_ASPECT_RATIO = 500 / 530;
 const PILL_HEIGHT = 36;
-/** Extends the pills' touch area to the platform minimum. */
 const PILL_HIT_SLOP = (layout.minTouch - PILL_HEIGHT) / 2;
 
-/* ------------------------------------------------------------------ *
- * Editable detail
- * ------------------------------------------------------------------ */
+
 
 type EditableDetailProps = {
   label: string;
@@ -42,10 +46,6 @@ type EditableDetailProps = {
   maxLength?: number;
 };
 
-/**
- * Same box as the Buddy Finder details, with the text swapped for
- * an input so you can see how your card will look while editing.
- */
 function EditableDetail({
   label,
   value,
@@ -76,29 +76,112 @@ function EditableDetail({
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Screen
- * ------------------------------------------------------------------ */
+
+
+type LinkedDetailProps = {
+  label: string;
+  value: string;
+  hint: string;
+  onPress: () => void;
+};
+
+function LinkedDetail({ label, value, hint, onPress }: LinkedDetailProps) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.detail, pressed && styles.pressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
+      accessibilityHint={hint}>
+      <View style={styles.linkedRow}>
+        <View style={styles.flex}>
+          <Text style={styles.detailLabel}>{label}</Text>
+          <Text style={styles.detailValue}>{value}</Text>
+        </View>
+        <Icon
+          name={{
+            ios: "chevron.right",
+            android: "chevron_right",
+            web: "chevron_right"
+          }}
+          size={14}
+          color={palette.sage}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
 
 export default function BuddyMyProfileScreen() {
-  // Insets come from the provider Expo Router mounts at the root.
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { session } = useAuth();
 
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [majorAndYear, setMajorAndYear] = useState("");
-  const [gymGoals, setGymGoals] = useState("");
   const [workoutStyle, setWorkoutStyle] = useState("");
-  const [schedule, setSchedule] = useState("");
   const [bio, setBio] = useState("");
 
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [gymGoals, setGymGoals] = useState<string[]>([]);
+  const [schedule, setSchedule] = useState<string[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!session) return;
+      setLoading(true);
+      setMessage("");
+      getBuddyProfile(supabase, session.user.id)
+        .then((me) => {
+          if (!me) return;
+          setName([me.firstName, me.lastName].filter(Boolean).join(" "));
+          setAge(me.age === null ? "" : String(me.age));
+          setMajorAndYear(me.majorYear ?? "");
+          setWorkoutStyle(me.workoutStyle ?? "");
+          setBio(me.bio ?? "");
+          setPhotoUrl(me.profileUrl);
+          setGymGoals(me.goals);
+          setSchedule(me.availability);
+        })
+        .catch((err) => {
+          console.error("getBuddyProfile failed:", err);
+          setMessage("Couldn't load your profile. Please try again.");
+        })
+        .finally(() => setLoading(false));
+    }, [session])
+  );
+
   const handleChangePhotoPress = () => {
-    // TODO: pick a profile photo
+    router.push("/profile");
   };
 
-  const handleSavePress = () => {
-    // TODO: save my buddy profile
+  const handleEditFiltersPress = () => {
+    router.push("/buddy-finder/buddy-filters");
+  };
+
+  const handleSavePress = async () => {
+    if (!session || saving) return;
+    setSaving(true);
+    setMessage("");
+    const result = await saveMyBuddyCard(supabase, session.user.id, {
+      name,
+      age,
+      majorYear: majorAndYear,
+      workoutStyle,
+      bio
+    });
+    setSaving(false);
+
+    if (!result.ok) {
+      setMessage(result.message);
+      return;
+    }
     router.back();
   };
 
@@ -147,120 +230,141 @@ export default function BuddyMyProfileScreen() {
           </Text>
           <Pressable
             onPress={handleSavePress}
+            disabled={saving || loading}
             hitSlop={PILL_HIT_SLOP}
             style={({ pressed }) => [
               styles.pill,
-              pressed && styles.pressed
+              (pressed || saving || loading) && styles.pressed
             ]}
             accessibilityRole="button"
             accessibilityLabel="Save profile">
-            <Text style={styles.pillText}>Save</Text>
+            <Text style={styles.pillText}>
+              {saving ? "Saving..." : "Save"}
+            </Text>
           </Pressable>
         </View>
 
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={[
-            styles.content,
-            { paddingBottom: insets.bottom + space.xxl }
-          ]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}>
-          {/* Profile card */}
-          <View style={styles.card}>
-            <Pressable
-              onPress={handleChangePhotoPress}
-              style={({ pressed }) => [
-                styles.photo,
-                pressed && styles.pressed
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Change photo">
-              <Icon
-                name={{
-                  ios: "camera",
-                  android: "photo_camera",
-                  web: "photo_camera"
-                }}
-                size={24}
-                color={palette.sage}
-              />
-              <Text style={styles.photoText}>
-                Tap to add a photo
-              </Text>
-            </Pressable>
+        {loading ? (
+          <ActivityIndicator style={styles.loading} color={palette.forest} />
+        ) : (
+          <ScrollView
+            style={styles.flex}
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: insets.bottom + space.xxl }
+            ]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}>
+            {message ? (
+              <Text style={styles.message}>{message}</Text>
+            ) : null}
 
-            <View style={styles.nameRow}>
+            {/* Profile card */}
+            <View style={styles.card}>
+              <Pressable
+                onPress={handleChangePhotoPress}
+                style={({ pressed }) => [
+                  styles.photo,
+                  pressed && styles.pressed
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Change photo"
+                accessibilityHint="Opens your profile, where your photo is changed">
+                {photoUrl ? (
+                  <Image
+                    source={{ uri: photoUrl }}
+                    style={styles.photoImage}
+                    resizeMode="cover"
+                    accessibilityLabel="Your photo"
+                  />
+                ) : (
+                  <>
+                    <Icon
+                      name={{
+                        ios: "camera",
+                        android: "photo_camera",
+                        web: "photo_camera"
+                      }}
+                      size={24}
+                      color={palette.sage}
+                    />
+                    <Text style={styles.photoText}>
+                      Tap to add a photo
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+
+              <View style={styles.nameRow}>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="First and last name"
+                  placeholderTextColor={palette.inkMuted}
+                  autoCapitalize="words"
+                  style={[styles.nameInput, styles.flex]}
+                  accessibilityLabel="Name"
+                />
+                <TextInput
+                  value={age}
+                  onChangeText={(value) => setAge(value.replace(/\D/g, ""))}
+                  placeholder="Age"
+                  placeholderTextColor={palette.inkMuted}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  style={[styles.nameInput, styles.ageInput]}
+                  accessibilityLabel="Age"
+                />
+              </View>
               <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Name"
+                value={majorAndYear}
+                onChangeText={setMajorAndYear}
+                placeholder="Major and year"
                 placeholderTextColor={palette.inkMuted}
                 autoCapitalize="words"
-                style={[styles.nameInput, styles.flex]}
-                accessibilityLabel="Name"
+                maxLength={80}
+                style={styles.subtitleInput}
+                accessibilityLabel="Major and year"
               />
-              <TextInput
-                value={age}
-                onChangeText={setAge}
-                placeholder="Age"
-                placeholderTextColor={palette.inkMuted}
-                keyboardType="number-pad"
-                maxLength={2}
-                style={[styles.nameInput, styles.ageInput]}
-                accessibilityLabel="Age"
-              />
-            </View>
-            <TextInput
-              value={majorAndYear}
-              onChangeText={setMajorAndYear}
-              placeholder="Major and year"
-              placeholderTextColor={palette.inkMuted}
-              autoCapitalize="words"
-              style={styles.subtitleInput}
-              accessibilityLabel="Major and year"
-            />
 
-            <View style={styles.details}>
-              <EditableDetail
-                label="Gym goals"
-                value={gymGoals}
-                onChangeText={setGymGoals}
-                placeholder="Edit"
-                multiline
-              />
-              <EditableDetail
-                label="Workout style"
-                value={workoutStyle}
-                onChangeText={setWorkoutStyle}
-                placeholder="Edit"
-                multiline
-              />
-              <EditableDetail
-                label="Schedule"
-                value={schedule}
-                onChangeText={setSchedule}
-                placeholder="Edit"
-                multiline
-              />
-              <EditableDetail
-                label="Bio"
-                value={bio}
-                onChangeText={setBio}
-                placeholder="Edit"
-                multiline
-              />
+              <View style={styles.details}>
+                <LinkedDetail
+                  label="Gym goals"
+                  value={gymGoals.length > 0 ? gymGoals.join(", ") : "Add in Filters"}
+                  hint="Opens Filters, where your goals are set"
+                  onPress={handleEditFiltersPress}
+                />
+                <EditableDetail
+                  label="Workout style"
+                  value={workoutStyle}
+                  onChangeText={setWorkoutStyle}
+                  placeholder="Edit"
+                  multiline
+                  maxLength={300}
+                />
+                <LinkedDetail
+                  label="Schedule"
+                  value={schedule.length > 0 ? schedule.join(", ") : "Add in Filters"}
+                  hint="Opens Filters, where your schedule is set"
+                  onPress={handleEditFiltersPress}
+                />
+                <EditableDetail
+                  label="Bio"
+                  value={bio}
+                  onChangeText={setBio}
+                  placeholder="Edit"
+                  multiline
+                  maxLength={500}
+                />
+              </View>
             </View>
-          </View>
-        </ScrollView>
+          </ScrollView>
+        )}
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Styles
- * ------------------------------------------------------------------ */
 
 const styles = StyleSheet.create({
   flex: {
@@ -277,8 +381,16 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: layout.pressedOpacity
   },
+  loading: {
+    marginTop: space.xxl
+  },
+  message: {
+    ...text.caption,
+    color: "#B42318",
+    textAlign: "center",
+    marginBottom: space.sm
+  },
 
-  // Header
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -317,7 +429,6 @@ const styles = StyleSheet.create({
     color: palette.onDark
   },
 
-  // Profile card
   card: {
     backgroundColor: palette.surface,
     borderRadius: radius.lg,
@@ -331,7 +442,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: space.sm,
-    marginBottom: space.lg
+    marginBottom: space.lg,
+    overflow: "hidden"
+  },
+  photoImage: {
+    width: "100%",
+    height: "100%"
   },
   photoText: {
     ...text.caption,
@@ -369,6 +485,12 @@ const styles = StyleSheet.create({
     ...text.eyebrow,
     color: palette.sage
   },
+  detailValue: {
+    ...text.caption,
+    color: palette.ink,
+    marginTop: 2,
+    paddingVertical: 2
+  },
   detailInput: {
     ...text.caption,
     color: palette.ink,
@@ -377,5 +499,10 @@ const styles = StyleSheet.create({
   },
   detailInputMultiline: {
     textAlignVertical: "top"
+  },
+  linkedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm
   }
 });

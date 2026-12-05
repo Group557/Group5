@@ -1,5 +1,10 @@
-import { useRouter } from "expo-router";
-import { useState, type ReactNode } from "react";
+import { useAuth } from "@/context/AuthProvider";
+import {
+  getMyBuddyPreferences,
+  saveMyBuddyPreferences,
+} from "@/utils/buddyPreferences";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState, type ReactNode } from "react";
 import {
   Pressable,
   ScrollView,
@@ -9,6 +14,7 @@ import {
   View
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { supabase } from "../../../../../utils/supabase";
 
 import Icon from "@/components/ui/Icon";
 import {
@@ -140,6 +146,27 @@ export default function BuddyFiltersScreen() {
     []
   );
 
+  const { session } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!session) return;
+      getMyBuddyPreferences(supabase, session.user.id)
+        .then((saved) => {
+          if (!saved) return; // first visit: keep the empty defaults
+          setMinAge(saved.minAge);
+          setMaxAge(saved.maxAge);
+          setMajor(saved.major);
+          setGoals(saved.goals);
+          setGenders(saved.genders);
+          setAvailability(saved.availability);
+        })
+        .catch((err) => setMessage(err.message));
+    }, [session])
+  );
+
   const handleResetPress = () => {
     setMinAge("");
     setMaxAge("");
@@ -149,9 +176,26 @@ export default function BuddyFiltersScreen() {
     setAvailability([]);
   };
 
-  const handleApplyPress = () => {
-    // TODO: pass the filters back to Buddy Finder
-    router.back();
+  const handleApplyPress = async () => {
+    if (!session) return;
+    setSaving(true);
+    setMessage("");
+
+    const result = await saveMyBuddyPreferences(supabase, session.user.id, {
+      genders,
+      availability,
+      goals,
+      minAge,
+      maxAge,
+      major,
+    });
+    setSaving(false);
+
+    if (!result.ok) {
+      setMessage(result.message);
+      return;
+    }
+    router.navigate("/buddy-finder");
   };
 
   return (
@@ -279,15 +323,17 @@ export default function BuddyFiltersScreen() {
           />
         </Section>
         {/* Sits right under the last section. */}
+        {message ? <Text style={styles.errorText}>{message}</Text> : null}
         <Pressable
           onPress={handleApplyPress}
+          disabled={saving}
           style={({ pressed }) => [
             styles.applyButton,
-            pressed && styles.pressed
+            (pressed || saving) && styles.pressed
           ]}
           accessibilityRole="button"
           accessibilityLabel="Apply filters">
-          <Text style={styles.applyText}>Apply filters</Text>
+          <Text style={styles.applyText}>{saving ? "Saving..." : "Apply filters"}</Text>
         </Pressable>
       </ScrollView>
     </View>
@@ -422,5 +468,10 @@ const styles = StyleSheet.create({
   applyText: {
     ...text.bodyStrong,
     color: palette.onDark
-  }
+  },
+  errorText: {
+  ...text.caption,
+  color: "#B42318",
+  marginTop: space.sm
+},
 });

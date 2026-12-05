@@ -1,7 +1,9 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -11,11 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Icon from "@/components/ui/Icon";
-import {
-  MOCK_CHATS,
-  initials,
-  type ChatThread
-} from "@/constants/mockChats";
+import { initials } from "@/constants/mockChats";
 import {
   layout,
   palette,
@@ -23,33 +21,42 @@ import {
   space,
   text
 } from "@/constants/theme";
+import { useAuth } from "@/context/AuthProvider";
+import { getMyMatches, type MutualMatch } from "@/utils/buddyLikes";
+import { supabase } from "../../../../../utils/supabase";
 
 const AVATAR_SIZE = 56;
 
-/** Last message as the inbox preview, prefixed when you sent it. */
-function previewFor(chat: ChatThread) {
-  const last = chat.messages[chat.messages.length - 1];
-  if (!last) {
-    return { text: "Say hi!", time: "" };
-  }
-  return {
-    text:
-      last.sender === "me" ? `You: ${last.text}` : last.text,
-    time: last.time
-  };
+function nameFor(match: MutualMatch) {
+  return (
+    match.firstName ??
+    (match.username ? `@${match.username}` : "PolyFit member")
+  );
 }
 
-/* ------------------------------------------------------------------ *
- * Inbox row
- * ------------------------------------------------------------------ */
+function formatMatchedAt(iso: string) {
+  const date = new Date(iso);
+  const isToday = date.toDateString() === new Date().toDateString();
+  return isToday
+    ? date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    : date.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+
 
 type ChatRowProps = {
-  chat: ChatThread;
+  match: MutualMatch;
   onPress: () => void;
 };
 
-function ChatRow({ chat, onPress }: ChatRowProps) {
-  const preview = previewFor(chat);
+function ChatRow({ match, onPress }: ChatRowProps) {
+  const name = nameFor(match);
+  const preview = match.lastMessage
+    ? match.lastMessageMine
+      ? `You: ${match.lastMessage}`
+      : match.lastMessage
+    : "New match. Say hi!";
+  const time = formatMatchedAt(match.lastMessageAt ?? match.matchedAt);
 
   return (
     <Pressable
@@ -59,61 +66,71 @@ function ChatRow({ chat, onPress }: ChatRowProps) {
         pressed && styles.pressed
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${chat.name}${chat.unread ? ", unread" : ""}. ${preview.text}${preview.time ? `, ${preview.time}` : ""}`}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>
-          {initials(chat.name)}
-        </Text>
-      </View>
+      accessibilityLabel={`${name}. ${preview}, ${time}`}>
+      {match.profileUrl ? (
+        <Image
+          source={{ uri: match.profileUrl }}
+          style={styles.avatar}
+          resizeMode="cover"
+        />
+      ) : (
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{initials(name)}</Text>
+        </View>
+      )}
 
       <View style={styles.rowText}>
-        <Text
-          style={[
-            styles.rowName,
-            chat.unread && styles.rowUnread
-          ]}
-          numberOfLines={1}>
-          {chat.name}
+        <Text style={styles.rowName} numberOfLines={1}>
+          {name}
         </Text>
-        <Text
-          style={[
-            styles.rowPreview,
-            chat.unread && styles.rowUnread
-          ]}
-          numberOfLines={1}>
-          {preview.text}
+        <Text style={styles.rowPreview} numberOfLines={1}>
+          {preview}
         </Text>
       </View>
 
-      {preview.time ? (
-        <Text
-          style={[
-            styles.rowTime,
-            chat.unread && styles.rowUnread
-          ]}>
-          {preview.time}
-        </Text>
-      ) : null}
+      <Text style={styles.rowTime}>{time}</Text>
     </Pressable>
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Screen
- * ------------------------------------------------------------------ */
+
 
 export default function BuddyMessagesScreen() {
-  // Insets come from the provider Expo Router mounts at the root.
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { session } = useAuth();
+
   const [query, setQuery] = useState("");
+  const [matches, setMatches] = useState<MutualMatch[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!session) return;
+      setLoading(true);
+      setErrorMessage("");
+      getMyMatches(supabase)
+        .then(setMatches)
+        .catch((err) => {
+          console.error("getMyMatches failed:", err);
+          setErrorMessage("Couldn't load your messages. Please try again.");
+        })
+        .finally(() => setLoading(false));
+    }, [session])
+  );
 
   const search = query.trim().toLowerCase();
-  const chats = search
-    ? MOCK_CHATS.filter((chat) =>
-        chat.name.toLowerCase().includes(search)
+  const visibleMatches = search
+    ? matches.filter((match) =>
+        nameFor(match).toLowerCase().includes(search)
       )
-    : MOCK_CHATS;
+    : matches;
+
+  let emptyText = "No conversations found.";
+  if (errorMessage) emptyText = errorMessage;
+  else if (matches.length === 0)
+    emptyText = "No matches yet. Match with someone in Buddy Finder to start chatting.";
 
   return (
     <View
@@ -149,7 +166,6 @@ export default function BuddyMessagesScreen() {
         <Text style={styles.title} accessibilityRole="header">
           Messages
         </Text>
-        {/* Balances the back button so the title stays centred. */}
         <View style={styles.headerSpacer} />
       </View>
 
@@ -175,38 +191,36 @@ export default function BuddyMessagesScreen() {
         />
       </View>
 
-      <FlatList
-        data={chats}
-        keyExtractor={(chat) => chat.id}
-        renderItem={({ item }) => (
-          <ChatRow
-            chat={item}
-            onPress={() =>
-              router.push({
-                pathname: "/buddy-finder/buddy-chat",
-                params: { id: item.id }
-              })
-            }
-          />
-        )}
-        ListEmptyComponent={
-          <Text style={styles.empty}>
-            No conversations found.
-          </Text>
-        }
-        contentContainerStyle={{
-          paddingBottom: insets.bottom + space.xxl
-        }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      />
+      {loading ? (
+        <ActivityIndicator style={styles.loading} color={palette.forest} />
+      ) : (
+        <FlatList
+          data={visibleMatches}
+          keyExtractor={(match) => match.id}
+          renderItem={({ item }) => (
+            <ChatRow
+              match={item}
+              onPress={() =>
+                router.push({
+                  pathname: "/buddy-finder/buddy-chat",
+                  params: { id: item.id }
+                })
+              }
+            />
+          )}
+          ListEmptyComponent={<Text style={styles.empty}>{emptyText}</Text>}
+          contentContainerStyle={{
+            paddingBottom: insets.bottom + space.xxl
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        />
+      )}
     </View>
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Styles
- * ------------------------------------------------------------------ */
+
 
 const styles = StyleSheet.create({
   screen: {
@@ -215,6 +229,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: layout.pressedOpacity
+  },
+  loading: {
+    marginTop: space.xxl
   },
 
   // Header
@@ -277,7 +294,8 @@ const styles = StyleSheet.create({
     borderRadius: AVATAR_SIZE / 2,
     backgroundColor: palette.surfaceSage,
     alignItems: "center",
-    justifyContent: "center"
+    justifyContent: "center",
+    overflow: "hidden"
   },
   avatarText: {
     ...text.heading,
@@ -297,10 +315,6 @@ const styles = StyleSheet.create({
     color: palette.inkMuted,
     marginTop: 2
   },
-  rowUnread: {
-    fontWeight: "700",
-    color: palette.ink
-  },
   rowTime: {
     ...text.caption,
     color: palette.inkMuted
@@ -309,6 +323,7 @@ const styles = StyleSheet.create({
     ...text.body,
     color: palette.inkMuted,
     textAlign: "center",
-    marginTop: space.xxl
+    marginTop: space.xxl,
+    paddingHorizontal: layout.screenGutter
   }
 });
