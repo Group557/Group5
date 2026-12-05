@@ -13,3 +13,19 @@ export async function register(email: string, password: string) {
     password,
   });
 }
+export async function verifyEmailCode(
+  email: string,
+  code: string
+) {
+  return supabase.auth.verifyOtp({
+    email: email.trim(),
+    token: code.trim(),
+    type: "email",
+  });
+}
+export async function resendSignupCode(email: string) {
+  return supabase.auth.resend({
+    type: "signup",
+    email: email.trim(),
+  });
+}
