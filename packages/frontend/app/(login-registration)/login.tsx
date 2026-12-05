@@ -1,17 +1,24 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { getOnboardingStatus } from "../../services/profile";
 
 import {
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View
 } from "react-native";
-import { register, signIn } from "../../services/auth";
+import { palette } from "../../constants/theme";
+
+import { signIn } from "../../services/auth";
 
 export default function HomeScreen() {
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -36,29 +43,6 @@ export default function HomeScreen() {
     }
   }
 
-  //registering user
-  async function handleRegister() {
-    setMessage("");
-    /*Store the token on the client side. Supabase stores tokens for us */
-    try {
-      const { data, error } = await register(email, password);
-      if (error) {
-        setMessage(error.message);
-        console.log("You got a supabase Error");
-
-        return;
-      }
-      if (!data.session) {
-        setMessage(
-          "Check your email to confirm your account, then sign in."
-        );
-      } else {
-        setMessage("Account created! You are signed in.");
-      }
-    } catch {
-      setMessage("Unable to Register");
-    }
-  }
   /*Sign-in endpoint with hashed password(Supabase hashes them for us automatically), then token generation*/
   async function handleSignIn() {
     setMessage("");
@@ -75,83 +59,227 @@ export default function HomeScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.login_text}>
-          Account Login/Create an Account
-        </Text>
-        <Text>Enter your Cal poly Email</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          value={email}
-          onChangeText={setEmail}
-        />
-        <TextInput
-          placeholder="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoCapitalize="none"
-          style={styles.input}
-        />
-        <Pressable
-          style={styles.button}
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled">
+        <View style={styles.card}>
+          <Text style={styles.title}>Login</Text>
 
-          onPress={handleRegister}>
-          <Text>Register(first time users)</Text>
-        </Pressable>
-        <Pressable onPress={handleSignIn} style={styles.button}>
-          <Text>Sign in</Text>
-        </Pressable>
-        <Text>{message}</Text>
-      </View>
-    </View>
+          <Text style={styles.label}>Email</Text>
+          <TextInput
+            style={styles.input}
+            accessibilityLabel="Email"
+            placeholder="you@calpoly.edu"
+            placeholderTextColor={palette.placeholder}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+
+          <Text style={styles.label}>Password</Text>
+          <View style={styles.passwordField}>
+            <TextInput
+              style={styles.passwordInput}
+              accessibilityLabel="Password"
+              placeholder="Enter your password"
+              placeholderTextColor={palette.placeholder}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                showPassword ? "Hide password" : "Show password"
+              }
+              onPress={() =>
+                setShowPassword((current) => !current)
+              }
+              style={styles.eyeButton}>
+              <Ionicons
+                name={
+                  showPassword
+                    ? "eye-outline"
+                    : "eye-off-outline"
+                }
+                size={22}
+                color={palette.inkMuted}
+              />
+            </Pressable>
+          </View>
+
+          {message ? (
+            <Text
+              style={styles.message}
+              accessibilityLiveRegion="polite">
+              {message}
+            </Text>
+          ) : null}
+
+          <Pressable
+            onPress={handleSignIn}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.button,
+              styles.loginButton,
+              pressed && styles.pressed
+            ]}>
+            <Text style={styles.loginButtonText}>Log In</Text>
+          </Pressable>
+
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>Or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <Pressable
+            onPress={() => router.push("/register")}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.button,
+              styles.registerButton,
+              pressed && styles.pressed
+            ]}>
+            <Text style={styles.registerButtonText}>
+              Create a new account
+            </Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    backgroundColor: "#234636"
+    backgroundColor: palette.forest
+  },
+  content: {
+    flexGrow: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 56
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 20,
-    alignSelf: "center",
-    marginTop: 100,
     width: "100%",
-    height: "auto",
-    maxWidth: 400
+    maxWidth: 440,
+    backgroundColor: palette.surface,
+    borderRadius: 24,
+    paddingHorizontal: 24,
+    paddingVertical: 36
   },
-  login_text: {
+  title: {
+    fontSize: 36,
+    fontWeight: "700",
+    color: "#182022",
     textAlign: "center",
-    fontSize: 20,
-    fontWeight: "bold",
-    marginBottom: 20,
-    color: "#222222"
+    marginBottom: 36
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: palette.inkMuted,
+    marginBottom: 8
   },
   input: {
     width: "100%",
-    minHeight: 40,
-    backgroundColor: "#E5E4D7",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    marginBottom: 10,
+    minHeight: 56,
+    backgroundColor: palette.chrome,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 24,
     fontSize: 16,
-    color: "#222222"
+    color: palette.ink
+  },
+  message: {
+    color: palette.danger,
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 20
   },
   button: {
+    boxShadow: "0px 4px 8px rgba(0, 0, 0, 0.18)",
+
     width: "100%",
-    minHeight: 40,
-    paddingHorizontal: 10,
-    marginBottom: 10,
+    minHeight: 56,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  loginButton: {
+    backgroundColor: palette.goldLight,
+    marginTop: 8
+  },
+  loginButtonText: {
+    color: palette.forest,
+    fontSize: 17,
+    fontWeight: "700",
+    textAlign: "center"
+  },
+  registerButton: {
+    backgroundColor: palette.forest
+  },
+  registerButtonText: {
+    color: palette.onDark,
     fontSize: 16,
-    color: "#222222",
-    backgroundColor: "#84AA9E",
-    borderRadius: 8,
-    justifyContent: "center",
-    alignItems: "center"
+    fontWeight: "700",
+    textAlign: "center"
+  },
+  pressed: {
+    opacity: 0.8
+  },
+  divider: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    marginVertical: 28
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: palette.lineSoft
+  },
+  dividerText: {
+    color: palette.inkMuted,
+    fontSize: 14
+  },
+  passwordField: {
+    flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
+    minHeight: 56,
+    backgroundColor: palette.chrome,
+    borderRadius: 14,
+    marginBottom: 24
+  },
+  passwordInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 56,
+    paddingLeft: 16,
+    paddingRight: 8,
+    paddingVertical: 14,
+    fontSize: 16,
+    color: palette.ink
+  },
+  eyeButton: {
+    width: 48,
+    minHeight: 56,
+    alignItems: "center",
+    justifyContent: "center"
   }
 });
