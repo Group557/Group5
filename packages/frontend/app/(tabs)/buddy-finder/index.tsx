@@ -1,6 +1,8 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
+  ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,28 +21,27 @@ import {
   space,
   text
 } from "@/constants/theme";
+import { useAuth } from "@/context/AuthProvider";
+import { likeBuddy } from "@/utils/buddyLikes";
+import {
+  describeMatch,
+  getBuddyMatches,
+  type BuddyMatch
+} from "@/utils/buddyMatches";
+import { supabase } from "../../../../../utils/supabase";
 
 const ACTION_SIZE = 64;
 const SMALL_ACTION_SIZE = 48;
-/** Photo frame is 500 wide by 530 long. */
 const PHOTO_ASPECT_RATIO = 500 / 530;
 const PILL_HEIGHT = 36;
-/** Extends the pills' touch area to the platform minimum. */
 const PILL_HIT_SLOP = (layout.minTouch - PILL_HEIGHT) / 2;
 
-/* ------------------------------------------------------------------ *
- * Detail preview
- * ------------------------------------------------------------------ */
 
 type DetailPreviewProps = {
   label: string;
   value: string;
 };
 
-/**
- * One line per detail so the card never needs to scroll; the
- * profile screen shows the full text.
- */
 function DetailPreview({ label, value }: DetailPreviewProps) {
   return (
     <View style={styles.detail}>
@@ -52,16 +53,41 @@ function DetailPreview({ label, value }: DetailPreviewProps) {
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Screen
- * ------------------------------------------------------------------ */
 
 export default function BuddyFinderScreen() {
-  // Insets come from the provider Expo Router mounts at the root.
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  // Undo only brings back the most recent pass.
+  const { session } = useAuth();
+
+  const [matches, setMatches] = useState<BuddyMatch[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
   const [canUndo, setCanUndo] = useState(false);
+  const [justMatched, setJustMatched] = useState<BuddyMatch | null>(null);
+  const [liking, setLiking] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!session) return;
+      setLoading(true);
+      setErrorMessage("");
+      getBuddyMatches(supabase)
+        .then((results) => {
+          setMatches(results);
+          setCurrentIndex(0);
+          setCanUndo(false);
+          setJustMatched(null);
+        })
+        .catch((err) => {
+          console.error("getBuddyMatches failed:", err);
+          setErrorMessage("Couldn't load matches. Please try again.");
+        })
+        .finally(() => setLoading(false));
+    }, [session])
+  );
+
+  const currentMatch: BuddyMatch | undefined = matches[currentIndex];
 
   const handleFiltersPress = () => {
     router.push("/buddy-finder/buddy-filters");
@@ -72,27 +98,208 @@ export default function BuddyFinderScreen() {
   };
 
   const handleUndoPress = () => {
-    // TODO: bring back the buddy that was just passed
+    setCurrentIndex((i) => Math.max(i - 1, 0));
     setCanUndo(false);
   };
 
   const handlePassPress = () => {
-    // TODO: pass on this buddy
+    if (!currentMatch) return;
+    setCurrentIndex((i) => i + 1);
     setCanUndo(true);
   };
 
   const handleViewProfilePress = () => {
-    router.push("/buddy-finder/buddy-profile");
+    if (!currentMatch) return;
+    router.push({
+      pathname: "/buddy-finder/buddy-profile",
+      params: { id: currentMatch.id }
+    });
   };
 
-  const handleMessagePress = () => {
-    // TODO: pass this buddy's id once profiles come from the backend
-    router.push("/buddy-finder/buddy-chat");
+  const handleMatchPress = async () => {
+    if (!currentMatch || liking) return;
+    setLiking(true);
+    try {
+      const { matched } = await likeBuddy(supabase, currentMatch.id);
+      if (matched) {
+        setJustMatched(currentMatch);
+      }
+      setCurrentIndex((i) => i + 1);
+      setCanUndo(false); 
+    } catch (err) {
+      console.error("likeBuddy failed:", err);
+      setErrorMessage("Couldn't save that. Please try again.");
+    } finally {
+      setLiking(false);
+    }
+  };
+
+  const handleMessageMatchPress = () => {
+    if (!justMatched) return;
+    const id = justMatched.id;
+    setJustMatched(null);
+    router.push({
+      pathname: "/buddy-finder/buddy-chat",
+      params: { id }
+    });
+  };
+
+  const handleKeepBrowsingPress = () => {
+    setJustMatched(null);
   };
 
   const handleInboxPress = () => {
     router.push("/buddy-finder/buddy-messages");
   };
+
+
+  let cardBody;
+  if (justMatched) {
+    const matchName =
+      justMatched.firstName ??
+      (justMatched.username ? `@${justMatched.username}` : "your new buddy");
+    cardBody = (
+      <View style={styles.statusBox}>
+        <Icon
+          name={{ ios: "heart.fill", android: "favorite", web: "favorite" }}
+          size={48}
+          color={palette.gold}
+        />
+        <Text style={styles.statusTitle}>It&apos;s a match!</Text>
+        <Text style={styles.statusText}>
+          You and {matchName} want to train together. Say hi!
+        </Text>
+        <Pressable
+          onPress={handleMessageMatchPress}
+          style={({ pressed }) => [
+            styles.viewProfile,
+            pressed && styles.pressed
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`Message ${matchName}`}>
+          <Text style={styles.viewProfileText}>Send a message</Text>
+        </Pressable>
+        <Pressable
+          onPress={handleKeepBrowsingPress}
+          style={({ pressed }) => [
+            styles.keepBrowsing,
+            pressed && styles.pressed
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Keep browsing">
+          <Text style={styles.keepBrowsingText}>Keep browsing</Text>
+        </Pressable>
+      </View>
+    );
+  } else if (loading) {
+    cardBody = (
+      <View style={styles.statusBox}>
+        <ActivityIndicator color={palette.forest} />
+        <Text style={styles.statusText}>Finding your matches...</Text>
+      </View>
+    );
+  } else if (errorMessage) {
+    cardBody = (
+      <View style={styles.statusBox}>
+        <Text style={styles.statusText}>{errorMessage}</Text>
+      </View>
+    );
+  } else if (!currentMatch) {
+    cardBody = (
+      <View style={styles.statusBox}>
+        <Text style={styles.statusTitle}>
+          {matches.length === 0 ? "No matches yet" : "You're all caught up"}
+        </Text>
+        <Text style={styles.statusText}>
+          {matches.length === 0
+            ? "Set or widen your filters to find buddies."
+            : "Check back later, or widen your filters."}
+        </Text>
+        <Pressable
+          onPress={handleFiltersPress}
+          style={({ pressed }) => [
+            styles.viewProfile,
+            pressed && styles.pressed
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open filters">
+          <Text style={styles.viewProfileText}>Open filters</Text>
+        </Pressable>
+      </View>
+    );
+  } else {
+    const name =
+      currentMatch.firstName ??
+      (currentMatch.username ? `@${currentMatch.username}` : "PolyFit member");
+
+    cardBody = (
+      <>
+        <View style={styles.photo}>
+          {currentMatch.profileUrl ? (
+            <Image
+              source={{ uri: currentMatch.profileUrl }}
+              style={styles.photoImage}
+              resizeMode="cover"
+              accessibilityLabel={`${name}'s photo`}
+            />
+          ) : (
+            <Icon
+              name={{ ios: "person.fill", android: "person", web: "person" }}
+              size={64}
+              color={palette.inkMuted}
+            />
+          )}
+        </View>
+
+        <Text style={styles.cardTitle}>{name}</Text>
+        <Text style={styles.cardSubtitle}>{describeMatch(currentMatch)}</Text>
+
+        <View style={styles.details}>
+          <DetailPreview
+            label="Shared goals"
+            value={
+              currentMatch.sharedGoals.length > 0
+                ? currentMatch.sharedGoals.join(", ")
+                : "None in common yet"
+            }
+          />
+          <DetailPreview
+            label="Shared schedule"
+            value={
+              currentMatch.sharedAvailability.length > 0
+                ? currentMatch.sharedAvailability.join(", ")
+                : "No overlapping times"
+            }
+          />
+        </View>
+
+        {/* Full details and posts live on the profile screen. */}
+        <Pressable
+          onPress={handleViewProfilePress}
+          style={({ pressed }) => [
+            styles.viewProfile,
+            pressed && styles.pressed
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="View profile"
+          accessibilityHint="Opens this person's goals, schedule and posts">
+          <Text style={styles.viewProfileText}>View profile</Text>
+          <Icon
+            name={{
+              ios: "chevron.right",
+              android: "chevron_right",
+              web: "chevron_right"
+            }}
+            size={16}
+            color={palette.forest}
+          />
+        </Pressable>
+      </>
+    );
+  }
+
+  const hasMatch =
+    !loading && !errorMessage && !justMatched && !!currentMatch;
 
   return (
     <View
@@ -137,9 +344,7 @@ export default function BuddyFinderScreen() {
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Filters">
-                <Text style={styles.pillOutlinedText}>
-                  Filters
-                </Text>
+                <Text style={styles.pillOutlinedText}>Filters</Text>
               </Pressable>
               <Pressable
                 onPress={handleMyProfilePress}
@@ -151,9 +356,7 @@ export default function BuddyFinderScreen() {
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="My Profile">
-                <Text style={styles.pillSolidText}>
-                  My Profile
-                </Text>
+                <Text style={styles.pillSolidText}>My Profile</Text>
               </Pressable>
             </View>
           </View>
@@ -164,57 +367,7 @@ export default function BuddyFinderScreen() {
         </View>
 
         {/* Profile card */}
-        <View style={styles.card}>
-          <View style={styles.photo}>
-            <Text style={styles.photoText}>
-              Photo will show here
-            </Text>
-          </View>
-
-          <Text style={styles.cardTitle}>Name, Age</Text>
-          <Text style={styles.cardSubtitle}>
-            Major and year will show here
-          </Text>
-
-          <View style={styles.details}>
-            <DetailPreview
-              label="Gym goals"
-              value="Gym goals will show here"
-            />
-            <DetailPreview
-              label="Workout style"
-              value="Workout style will show here"
-            />
-            <DetailPreview
-              label="Schedule"
-              value="Schedule will show here"
-            />
-          </View>
-
-          {/* Full details and posts live on the profile screen. */}
-          <Pressable
-            onPress={handleViewProfilePress}
-            style={({ pressed }) => [
-              styles.viewProfile,
-              pressed && styles.pressed
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="View profile"
-            accessibilityHint="Opens this person's goals, schedule and posts">
-            <Text style={styles.viewProfileText}>
-              View profile
-            </Text>
-            <Icon
-              name={{
-                ios: "chevron.right",
-                android: "chevron_right",
-                web: "chevron_right"
-              }}
-              size={16}
-              color={palette.forest}
-            />
-          </Pressable>
-        </View>
+        <View style={styles.card}>{cardBody}</View>
 
         {/* Actions */}
         <View style={styles.actions}>
@@ -244,19 +397,23 @@ export default function BuddyFinderScreen() {
             />
           </Pressable>
           <Pressable
-            onPress={handleMessagePress}
+            onPress={handleMatchPress}
+            disabled={!hasMatch || liking}
             style={({ pressed }) => [
               styles.action,
               styles.actionMessage,
+              (!hasMatch || liking) && styles.actionDisabled,
               pressed && styles.pressed
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Message">
+            accessibilityLabel="Match"
+            accessibilityHint="Likes this person. If they like you back, you can chat."
+            accessibilityState={{ disabled: !hasMatch || liking }}>
             <Icon
               name={{
-                ios: "envelope.fill",
-                android: "mail",
-                web: "mail"
+                ios: "heart.fill",
+                android: "favorite",
+                web: "favorite"
               }}
               size={26}
               color={palette.onDark}
@@ -264,13 +421,16 @@ export default function BuddyFinderScreen() {
           </Pressable>
           <Pressable
             onPress={handlePassPress}
+            disabled={!hasMatch}
             style={({ pressed }) => [
               styles.action,
               styles.actionOutlined,
+              !hasMatch && styles.actionDisabled,
               pressed && styles.pressed
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Pass">
+            accessibilityLabel="Pass"
+            accessibilityState={{ disabled: !hasMatch }}>
             <Icon
               name={{
                 ios: "xmark",
@@ -309,10 +469,6 @@ export default function BuddyFinderScreen() {
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Styles
- * ------------------------------------------------------------------ */
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -321,10 +477,9 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1
   },
-  // Scrolls on short phones, where the card and buttons don't fit.
+
   content: {
     flexGrow: 1,
-    // Same as the other tabs, so the POLYFIT label doesn't jump.
     paddingHorizontal: space.xl,
     paddingTop: 28
   },
@@ -332,7 +487,6 @@ const styles = StyleSheet.create({
     opacity: layout.pressedOpacity
   },
 
-  // Header
   header: {
     marginBottom: 22
   },
@@ -373,7 +527,6 @@ const styles = StyleSheet.create({
     color: palette.onDark
   },
 
-  // Profile card
   card: {
     backgroundColor: palette.surface,
     borderRadius: radius.lg,
@@ -387,11 +540,12 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: space.lg
+    marginBottom: space.lg,
+    overflow: "hidden"
   },
-  photoText: {
-    ...text.caption,
-    color: palette.inkMuted
+  photoImage: {
+    width: "100%",
+    height: "100%"
   },
   cardTitle: {
     ...text.title,
@@ -429,22 +583,49 @@ const styles = StyleSheet.create({
     minHeight: layout.minTouch,
     borderRadius: radius.md,
     backgroundColor: palette.surfaceSage,
-    marginTop: space.md
+    marginTop: space.md,
+    alignSelf: "stretch"
   },
   viewProfileText: {
     ...text.bodyStrong,
     color: palette.forest
   },
 
-  // Actions
+  keepBrowsing: {
+    minHeight: layout.minTouch,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "stretch"
+  },
+  keepBrowsingText: {
+    ...text.bodyStrong,
+    color: palette.inkMuted
+  },
+
+  statusBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.sm,
+    paddingVertical: space.xxl
+  },
+  statusTitle: {
+    ...text.title,
+    color: palette.ink,
+    textAlign: "center"
+  },
+  statusText: {
+    ...text.caption,
+    color: palette.inkMuted,
+    textAlign: "center"
+  },
+
   actions: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: space.xxl
   },
-  // Undo and inbox sit one gap outside the message and pass buttons,
-  // measured from the centre line, so those two stay centred.
+
   actionUndoPosition: {
     position: "absolute",
     right: "50%",

@@ -1,7 +1,12 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter
+} from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import {
   FlatList,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,12 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Icon from "@/components/ui/Icon";
-import {
-  findChat,
-  initials,
-  type ChatMessage,
-  type ChatThread
-} from "@/constants/mockChats";
+import { initials } from "@/constants/mockChats";
 import {
   layout,
   palette,
@@ -26,37 +26,49 @@ import {
   space,
   text
 } from "@/constants/theme";
+import { useAuth } from "@/context/AuthProvider";
+import {
+  buddyDisplayName,
+  getBuddyProfile,
+  type BuddyProfile
+} from "@/utils/buddyProfile";
+import {
+  getMessages,
+  sendMessage,
+  subscribeToMessages,
+  type ChatMessage
+} from "@/utils/messages";
+import { supabase } from "../../../../../utils/supabase";
 
 const HEADER_AVATAR_SIZE = 36;
 const BUBBLE_AVATAR_SIZE = 28;
 const INTRO_AVATAR_SIZE = 88;
 
-/** Used when the chat is opened for someone with no messages yet. */
-const NEW_CHAT: ChatThread = {
-  id: "new",
-  name: "Name",
-  subtitle: "Major and year will show here",
-  unread: false,
-  messages: []
-};
 
-function formatTime(date: Date) {
-  const hours = date.getHours();
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  const suffix = hours < 12 ? "AM" : "PM";
-  return `${hours % 12 || 12}:${minutes} ${suffix}`;
-}
 
-/* ------------------------------------------------------------------ *
- * Avatar
- * ------------------------------------------------------------------ */
+
 
 type AvatarProps = {
   name: string;
   size: number;
+  /** Profile photo; falls back to initials when missing. */
+  uri?: string | null;
 };
 
-function Avatar({ name, size }: AvatarProps) {
+function Avatar({ name, size, uri }: AvatarProps) {
+  if (uri) {
+    return (
+      <Image
+        source={{ uri }}
+        style={[
+          styles.avatar,
+          { width: size, height: size, borderRadius: size / 2 }
+        ]}
+        resizeMode="cover"
+        accessibilityLabel={`${name}'s photo`}
+      />
+    );
+  }
   return (
     <View
       style={[
@@ -71,13 +83,12 @@ function Avatar({ name, size }: AvatarProps) {
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Message bubble
- * ------------------------------------------------------------------ */
+
 
 type BubbleProps = {
   message: ChatMessage;
   buddyName: string;
+  buddyPhoto?: string | null;
   /** A time label sits above the first message of each time group. */
   showTime: boolean;
   /** The buddy's avatar only sits beside the last message in a run. */
@@ -87,6 +98,7 @@ type BubbleProps = {
 function Bubble({
   message,
   buddyName,
+  buddyPhoto,
   showTime,
   showAvatar
 }: BubbleProps) {
@@ -103,7 +115,11 @@ function Bubble({
           isMine ? styles.bubbleRowMine : styles.bubbleRowTheirs
         ]}>
         {isMine ? null : showAvatar ? (
-          <Avatar name={buddyName} size={BUBBLE_AVATAR_SIZE} />
+          <Avatar
+            name={buddyName}
+            size={BUBBLE_AVATAR_SIZE}
+            uri={buddyPhoto}
+          />
         ) : (
           <View style={styles.avatarSpacer} />
         )}
@@ -125,38 +141,81 @@ function Bubble({
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Screen
- * ------------------------------------------------------------------ */
+
 
 export default function BuddyChatScreen() {
-  // Insets come from the provider Expo Router mounts at the root.
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const chat = findChat(id) ?? NEW_CHAT;
+  const { session } = useAuth();
 
-  const [messages, setMessages] = useState(chat.messages);
+  const [buddy, setBuddy] = useState<BuddyProfile | null>(null);
+  const [loadingBuddy, setLoadingBuddy] = useState(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!session || !id) {
+        setLoadingBuddy(false);
+        return;
+      }
+      setLoadingBuddy(true);
+      getBuddyProfile(supabase, id)
+        .then(setBuddy)
+        .catch((err) => console.error("getBuddyProfile failed:", err))
+        .finally(() => setLoadingBuddy(false));
+    }, [session, id])
+  );
+
+  const buddyName = loadingBuddy ? "Loading..." : buddyDisplayName(buddy);
+  const buddySubtitle = buddy?.username ? `@${buddy.username}` : "";
+  const buddyPhoto = buddy?.profileUrl ?? null;
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
-  const canSend = draft.trim().length > 0;
+  const myId = session?.user.id;
 
-  const handleSendPress = () => {
-    if (!canSend) {
+  useFocusEffect(
+    useCallback(() => {
+      if (!myId || !id) return;
+
+      getMessages(supabase, myId, id)
+        .then(setMessages)
+        .catch((err) => console.error("getMessages failed:", err));
+
+      const unsubscribe = subscribeToMessages(supabase, myId, id, (message) => {
+        setMessages((current) =>
+          current.some((m) => m.id === message.id) ? current : [...current, message]
+        );
+      });
+
+      return unsubscribe;
+    }, [myId, id])
+  );
+
+  const canSend = draft.trim().length > 0 && !sending;
+
+  const handleSendPress = async () => {
+    if (!canSend || !myId || !id) {
       return;
     }
-    // TODO: send through the backend; for now it only shows locally.
-    setMessages((current) => [
-      ...current,
-      {
-        id: `local-${Date.now()}`,
-        sender: "me",
-        text: draft.trim(),
-        time: formatTime(new Date())
-      }
-    ]);
-    setDraft("");
+    setSending(true);
+    setSendError("");
+    try {
+      const saved = await sendMessage(supabase, myId, id, draft);
+      setMessages((current) =>
+        current.some((m) => m.id === saved.id) ? current : [...current, saved]
+      );
+      setDraft("");
+    } catch (err) {
+      console.error("sendMessage failed:", err);
+      setSendError("Couldn't send. You can only message people you've matched with.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -196,19 +255,25 @@ export default function BuddyChatScreen() {
               color={palette.ink}
             />
           </Pressable>
-          <Avatar name={chat.name} size={HEADER_AVATAR_SIZE} />
+          <Avatar
+            name={buddyName}
+            size={HEADER_AVATAR_SIZE}
+            uri={buddyPhoto}
+          />
           <View style={styles.headerText}>
             <Text
               style={styles.headerName}
               numberOfLines={1}
               accessibilityRole="header">
-              {chat.name}
+              {buddyName}
             </Text>
-            <Text
-              style={styles.headerSubtitle}
-              numberOfLines={1}>
-              {chat.subtitle}
-            </Text>
+            {buddySubtitle ? (
+              <Text
+                style={styles.headerSubtitle}
+                numberOfLines={1}>
+                {buddySubtitle}
+              </Text>
+            ) : null}
           </View>
         </View>
 
@@ -224,7 +289,8 @@ export default function BuddyChatScreen() {
             return (
               <Bubble
                 message={item}
-                buddyName={chat.name}
+                buddyName={buddyName}
+                buddyPhoto={buddyPhoto}
                 showTime={
                   !previous || previous.time !== item.time
                 }
@@ -235,24 +301,33 @@ export default function BuddyChatScreen() {
             );
           }}
           ListHeaderComponent={
-            // Like a new DM: who you're talking to, before any messages.
+
             <View style={styles.intro}>
               <Avatar
-                name={chat.name}
+                name={buddyName}
                 size={INTRO_AVATAR_SIZE}
+                uri={buddyPhoto}
               />
-              <Text style={styles.introName}>{chat.name}</Text>
-              <Text style={styles.introSubtitle}>
-                {chat.subtitle}
-              </Text>
+              <Text style={styles.introName}>{buddyName}</Text>
+              {buddySubtitle ? (
+                <Text style={styles.introSubtitle}>
+                  {buddySubtitle}
+                </Text>
+              ) : null}
               <Pressable
-                onPress={() => router.push("/buddy-finder/buddy-profile")}
+                onPress={() => {
+                  if (!id) return;
+                  router.push({
+                    pathname: "/buddy-finder/buddy-profile",
+                    params: { id }
+                  });
+                }}
                 style={({ pressed }) => [
                   styles.introButton,
                   pressed && styles.pressed
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel={`View ${chat.name}'s profile`}>
+                accessibilityLabel={`View ${buddyName}'s profile`}>
                 <Text style={styles.introButtonText}>
                   View profile
                 </Text>
@@ -273,6 +348,9 @@ export default function BuddyChatScreen() {
             styles.composerBar,
             { paddingBottom: insets.bottom + space.sm }
           ]}>
+          {sendError ? (
+            <Text style={styles.sendError}>{sendError}</Text>
+          ) : null}
           <View style={styles.composer}>
             <TextInput
               value={draft}
@@ -303,9 +381,7 @@ export default function BuddyChatScreen() {
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Styles
- * ------------------------------------------------------------------ */
+
 
 const styles = StyleSheet.create({
   flex: {
@@ -350,7 +426,8 @@ const styles = StyleSheet.create({
   avatar: {
     backgroundColor: palette.surfaceSage,
     alignItems: "center",
-    justifyContent: "center"
+    justifyContent: "center",
+    overflow: "hidden"
   },
   avatarText: {
     fontWeight: "700",
@@ -464,5 +541,11 @@ const styles = StyleSheet.create({
   sendText: {
     ...text.bodyStrong,
     color: palette.forest
+  },
+  sendError: {
+    ...text.caption,
+    color: "#B42318",
+    textAlign: "center",
+    marginBottom: space.xs
   }
 });

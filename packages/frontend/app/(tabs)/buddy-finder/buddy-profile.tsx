@@ -1,5 +1,12 @@
-import { useRouter } from "expo-router";
 import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter
+} from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,20 +23,22 @@ import {
   space,
   text
 } from "@/constants/theme";
+import { useAuth } from "@/context/AuthProvider";
+import {
+  buddyDisplayName,
+  getBuddyProfile,
+  type BuddyProfile
+} from "@/utils/buddyProfile";
+import { supabase } from "../../../../../utils/supabase";
 
-/** Photo frame is 500 wide by 530 long, matching Buddy Finder. */
 const PHOTO_ASPECT_RATIO = 500 / 530;
 
-/* ------------------------------------------------------------------ *
- * Profile details
- * ------------------------------------------------------------------ */
 
 type DetailProps = {
   label: string;
   value: string;
 };
 
-/** A labelled block whose value wraps, so long lists still fit. */
 function Detail({ label, value }: DetailProps) {
   return (
     <View style={styles.detail}>
@@ -39,14 +48,47 @@ function Detail({ label, value }: DetailProps) {
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Screen
- * ------------------------------------------------------------------ */
+
 
 export default function BuddyProfileScreen() {
-  // Insets come from the provider Expo Router mounts at the root.
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { session } = useAuth();
+
+  const [buddy, setBuddy] = useState<BuddyProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!session || !id) {
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setErrorMessage("");
+      getBuddyProfile(supabase, id)
+        .then(setBuddy)
+        .catch((err) => {
+          console.error("getBuddyProfile failed:", err);
+          setErrorMessage("Couldn't load this profile. Please try again.");
+        })
+        .finally(() => setLoading(false));
+    }, [session, id])
+  );
+
+  const handleBackPress = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/buddy-finder");
+    }
+  };
+
+  const name = buddyDisplayName(buddy);
+  const nameWithAge =
+    buddy?.age !== null && buddy?.age !== undefined ? `${name}, ${buddy.age}` : name;
 
   return (
     <View
@@ -61,7 +103,7 @@ export default function BuddyProfileScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={handleBackPress}
           style={({ pressed }) => [
             styles.backButton,
             pressed && styles.pressed
@@ -89,37 +131,64 @@ export default function BuddyProfileScreen() {
         ]}
         showsVerticalScrollIndicator={false}>
         {/* Profile */}
-        <View style={styles.card}>
-          <View style={styles.photo}>
-            <Text style={styles.photoText}>
-              Photo will show here
+        {loading ? (
+          <ActivityIndicator style={styles.loading} color={palette.forest} />
+        ) : !buddy ? (
+          <View style={styles.card}>
+            <Text style={styles.statusText}>
+              {errorMessage || "This profile isn't available."}
             </Text>
           </View>
+        ) : (
+          <View style={styles.card}>
+            <View style={styles.photo}>
+              {buddy.profileUrl ? (
+                <Image
+                  source={{ uri: buddy.profileUrl }}
+                  style={styles.photoImage}
+                  resizeMode="cover"
+                  accessibilityLabel={`${name}'s photo`}
+                />
+              ) : (
+                <Icon
+                  name={{ ios: "person.fill", android: "person", web: "person" }}
+                  size={64}
+                  color={palette.inkMuted}
+                />
+              )}
+            </View>
 
-          <Text style={styles.name} accessibilityRole="header">
-            Name, Age
-          </Text>
-          <Text style={styles.subtitle}>
-            Major and year will show here
-          </Text>
+            <Text style={styles.name} accessibilityRole="header">
+              {nameWithAge}
+            </Text>
+            {buddy.majorYear || buddy.username ? (
+              <Text style={styles.subtitle}>
+                {buddy.majorYear ?? `@${buddy.username}`}
+              </Text>
+            ) : null}
 
-          <View style={styles.details}>
-            <Detail
-              label="Gym goals"
-              value="Gym goals will show here"
-            />
-            <Detail
-              label="Workout style"
-              value="Workout style will show here"
-            />
-            <Detail
-              label="Schedule"
-              value="Schedule will show here"
-            />
+            <View style={styles.details}>
+              <Detail
+                label="Gym goals"
+                value={buddy.goals.length > 0 ? buddy.goals.join(", ") : "Not shared yet"}
+              />
+              <Detail
+                label="Workout style"
+                value={buddy.workoutStyle ?? "Not shared yet"}
+              />
+              <Detail
+                label="Schedule"
+                value={
+                  buddy.availability.length > 0
+                    ? buddy.availability.join(", ")
+                    : "Not shared yet"
+                }
+              />
+            </View>
+
+            {buddy.bio ? <Text style={styles.bio}>{buddy.bio}</Text> : null}
           </View>
-
-          <Text style={styles.bio}>Bio will show here.</Text>
-        </View>
+        )}
 
         {/* Posts */}
         <View style={styles.section}>
@@ -135,9 +204,6 @@ export default function BuddyProfileScreen() {
   );
 }
 
-/* ------------------------------------------------------------------ *
- * Styles
- * ------------------------------------------------------------------ */
 
 const styles = StyleSheet.create({
   screen: {
@@ -186,11 +252,20 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: space.lg
+    marginBottom: space.lg,
+    overflow: "hidden"
   },
-  photoText: {
-    ...text.caption,
-    color: palette.inkMuted
+  photoImage: {
+    width: "100%",
+    height: "100%"
+  },
+  loading: {
+    marginTop: space.xxl
+  },
+  statusText: {
+    ...text.body,
+    color: palette.inkMuted,
+    textAlign: "center"
   },
   name: {
     ...text.title,

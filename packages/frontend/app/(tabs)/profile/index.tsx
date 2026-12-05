@@ -191,7 +191,7 @@ export default function Profile() {
   const canSave = hasChanges && isValid;
   const [signingOut, setSigningOut] = useState(false);
   const { session } = useAuth();
-const [loadingProfile, setLoadingProfile] = useState(true);
+  const [loadingProfile, setLoadingProfile] = useState(true);
 
 const loadProfile = useCallback(async () => {
   if (!session) return;
@@ -199,7 +199,7 @@ const loadProfile = useCallback(async () => {
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("first_name, last_name, username, picture_url, gender, height_cm")
+    .select("first_name, last_name, username, avatar_url, gender, height_cm")
     .eq("id", session.user.id)
     .single();
 
@@ -208,7 +208,7 @@ const loadProfile = useCallback(async () => {
   } else {
     const { feet, inches } = cmToFeetInches(data.height_cm);
     const loaded: ProfileForm = {
-      photoUri: data.picture_url,
+      photoUri: data.avatar_url,
       name: [data.first_name, data.last_name].filter(Boolean).join(" "),
       username: data.username ?? "",
       email: session.user.email ?? "",
@@ -304,7 +304,7 @@ async function handleSave() {
         first_name: firstName ?? "",
         last_name: rest.join(" "),
         username: form.username,
-        picture_url: avatarUrl,
+        avatar_url: avatarUrl,
         gender: form.gender || null,
         height_cm: feetInchesToCm(form.heightFeet, form.heightInches),
       })
