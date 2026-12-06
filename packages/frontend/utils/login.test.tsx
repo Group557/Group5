@@ -45,14 +45,18 @@ test("signs in with the typed email and password", async () => {
 
   // Act
   await fireEvent.changeText(
-    screen.getByPlaceholderText("Email"),
+    screen.getByLabelText("Email"),
     "student@calpoly.edu"
   );
+
   await fireEvent.changeText(
-    screen.getByPlaceholderText("Password"),
+    screen.getByLabelText("Password"),
     "secret123"
   );
-  await fireEvent.press(screen.getByText("Sign in"));
+
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Log In" })
+  );
 
   // Assert
   expect(supabase.auth.signInWithPassword).toHaveBeenCalledWith(
