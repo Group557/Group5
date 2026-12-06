@@ -13,3 +13,17 @@ export const supabase = createClient(
       detectSessionInUrl: false,
     },
   })
+
+
+export const recoverySupabase = createClient(
+  process.env.EXPO_PUBLIC_SUPABASE_URL!,
+  process.env.EXPO_PUBLIC_SUPABASE_KEY!,
+  {
+    auth: {
+      storageKey: "password-recovery-auth",
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  }
+);
