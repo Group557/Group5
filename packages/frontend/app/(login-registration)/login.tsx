@@ -123,6 +123,11 @@ export default function HomeScreen() {
               {message}
             </Text>
           ) : null}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/forgot-password")}>
+            <Text>Forgot password?</Text>
+          </Pressable>
 
           <Pressable
             onPress={handleSignIn}
