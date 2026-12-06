@@ -47,6 +47,11 @@ export default function HomeScreen() {
   async function handleSignIn() {
     setMessage("");
 
+    if (!email.trim() || !password) {
+      setMessage("Please enter your email and password.");
+      return;
+    }
+
     const { data, error } = await signIn(email, password);
 
     if (error) {
