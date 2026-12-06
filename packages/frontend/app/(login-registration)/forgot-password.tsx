@@ -148,7 +148,7 @@ export default function ForgotPasswordScreen() {
         return;
       }
 
-      router.replace("/login");
+      router.dismissTo("/login");
     } catch {
       setMessage("Unable to sign out. Please try again.");
     } finally {
