@@ -505,7 +505,7 @@ async function handleSave() {
         >
           <Ionicons name="log-out-outline" size={18} color={palette.danger} />
           <Text style={styles.signOutText}>
-            {signingOut ? "Signing out..." : "Sign out"}
+            {signingOut ? "Logging out..." : "Log out"}
           </Text>
         </Pressable>
       </ScrollView>
