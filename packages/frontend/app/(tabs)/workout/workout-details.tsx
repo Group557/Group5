@@ -17,6 +17,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { globalStyles } from "@/constants/globalStyles";
 import { palette } from "@/constants/theme";
 import { useWorkoutDraft } from "@/context/WorkoutDraftProvider";
+import { useAuth } from "@/context/AuthProvider";
+import { dayKey, logWorkoutDay } from "../../../services/checkins";
 import { saveCompletedWorkout } from "../../../services/workout";
 
 // Move CATEGORIES here.
@@ -31,6 +33,7 @@ const CATEGORIES = [
 ];
 
 export default function WorkoutDetailsScreen() {
+  const { session } = useAuth();
   const {
     workoutName,
     setWorkoutName,
@@ -99,6 +102,7 @@ export default function WorkoutDetailsScreen() {
     const validationError = validateWorkout();
 
     if (validationError) {
+      setSaveError(validationError);
       Alert.alert("Check your workout", validationError);
       return;
     }
@@ -134,6 +138,14 @@ export default function WorkoutDetailsScreen() {
         "The workout was not saved. Please try again."
       );
       return;
+    }
+
+    if (session?.user.id) {
+      try {
+        await logWorkoutDay(session.user.id, dayKey(new Date()));
+      } catch (e) {
+        console.warn("Workout saved, but streak day was not logged:", e);
+      }
     }
 
     resetDraft();
