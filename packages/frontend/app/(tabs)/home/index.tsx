@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,7 +14,6 @@ import { palette } from "@/constants/theme";
 import { useAuth } from "@/context/AuthProvider";
 import { useFirstName } from "@/hooks/useFirstName";
 import { getWorkoutDays } from "@/services/checkins";
-import { supabase } from "../../../../../utils/supabase";
 
 type WeekDay = {
   key: string;
@@ -200,7 +198,6 @@ function chunkWeeks(slots: CalendarSlot[]): CalendarSlot[][] {
 }
 
 export default function HomeScreen() {
-  const [message, setMessage] = useState("");
   const firstName = useFirstName();
   const { session } = useAuth();
   const insets = useSafeAreaInsets();
@@ -265,25 +262,6 @@ export default function HomeScreen() {
     day: "numeric"
   });
 
-  async function handleLogout() {
-    // TODO: Clear the previous message.
-    setMessage("");
-
-    try {
-      // TODO: Await supabase.auth.signOut({ scope: "local" }).
-      const { error } = await supabase.auth.signOut({
-        scope: "local"
-      });
-      // Destructure "error" from the result.
-      if (error) {
-        setMessage(error.message);
-      }
-      // TODO: If there is an error, display its message.
-    } catch {
-      // TODO: Display "Unable to log out. Please try again."
-      setMessage("Unable to log out. Please try again");
-    }
-  }
   return (
     <ScrollView
       style={globalStyles.screen}
@@ -454,26 +432,6 @@ export default function HomeScreen() {
         </Text>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={handleLogout}
-        style={({ pressed }) => [
-          globalStyles.secondaryButton,
-          styles.logoutButton,
-          pressed && globalStyles.pressed
-        ]}>
-        <Text style={globalStyles.secondaryButtonText}>
-          Logout
-        </Text>
-      </Pressable>
-
-      {message ? (
-        <Text
-          accessibilityRole="alert"
-          style={globalStyles.errorText}>
-          {message}
-        </Text>
-      ) : null}
     </ScrollView>
   );
 }
@@ -747,10 +705,6 @@ const styles = StyleSheet.create({
   bubbleTextVisited: {
     color: palette.ink,
     fontWeight: "800"
-  },
-
-  logoutButton: {
-    marginTop: 20
   },
 
   largeBox: {
