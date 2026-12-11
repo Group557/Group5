@@ -81,10 +81,11 @@ RESET THEIR PASSWORDS NOW 12/08 ALEXA IMPROVED UI + FIXED
 CONNECTION ISSUES FOR THE TABLE SO THEY APPEAR FILLED INSTANTLY
 12/08 ALEXA ADDED A PROGRESS STREAK TO HOMEPAGE ON FE + IMPROVED
 HOMEPAGE UI 12/08 ALEXA ADDED A PROGRESS STREAK TO D.B 12/08
-MADISON UPDATED LOG OUT BUTTON WORDING ON PROFILE
+MADISON UPDATED LOG OUT BUTTON WORDING ON PROFILE 12/11 MADISON
+UPDATED README
 
-[PROJECT TITLE] SOFTWARE REQUIREMENTS SPECIFICATION (SRS)
-COURSE: SOFTWARE ENGINEERING 3100 DATE: [SUBMISSION DATE]
+POLYFITT SOFTWARE REQUIREMENTS SPECIFICATION (SRS) COURSE:
+SOFTWARE ENGINEERING 3100 DATE: 12/11/26
 
 TABLE OF CONTENTS INTRODUCTION
 ......................................................................................
@@ -110,71 +111,78 @@ INTERFACE (UI)
 .......................................................................................
 [PAGE #]
 
-INTRODUCTION PROJECT VISION: FOR CAL POLY STUDENTS WHO UTILIZE
-THE REC CENTER FACILITIES, “BETTER ASI” IS A MOBILE APP WHICH
-ALLOWS USERS TO EASILY SIGN INTO THE REC CENTER, CREATE A
-PERSONALIZED FITNESS ROUTINE, VIEW THE CROWD LEVEL AT DIFFERENT
-TIMES OF DAY, AND FIND OTHER STUDENTS TO ATTEND THE REC WITH.
-UNLIKE THE CURRENT ASI APP AND “FUSIONGO”, OUR PRODUCT “BETTER
-ASI” AIMS TO PROVIDE AN EASIER WAY TO SIGN IN AND ACCESS ASI
-FEATURES (SUCH AS CHECKING WORKOUT CLASS SCHEDULES) WHILE ALSO
-IMPLEMENTING ADDITIONAL FEATURES THAT CAN HELP USERS WITH THEIR
-GOALS. PROBLEM STATEMENT: WHAT SPECIFIC PROBLEM ARE YOU SOLVING?
-CAL POLY STUDENTS USE THE ASI APP OR THE FUSION GO APP ONCE AND
+1. INTRODUCTION PROJECT VISION: FOR CAL POLY STUDENTS WHO
+   UTILIZE THE REC CENTER FACILITIES, “BETTER ASI” IS A MOBILE
+   APP WHICH ALLOWS USERS TO EASILY SIGN INTO THE REC CENTER,
+   CREATE A PERSONALIZED FITNESS ROUTINE, VIEW THE CROWD LEVEL
+   AT DIFFERENT TIMES OF DAY, AND FIND OTHER STUDENTS TO ATTEND
+   THE REC WITH. UNLIKE THE CURRENT ASI APP AND “FUSIONGO”, OUR
+   PRODUCT “BETTER ASI” AIMS TO PROVIDE AN EASIER WAY TO SIGN IN
+   AND ACCESS ASI FEATURES (SUCH AS CHECKING WORKOUT CLASS
+   SCHEDULES) WHILE ALSO IMPLEMENTING ADDITIONAL FEATURES THAT
+   CAN HELP USERS WITH THEIR GOALS.
+
+PROBLEM STATEMENT: WHAT SPECIFIC PROBLEM ARE YOU SOLVING? CAL
+POLY STUDENTS USE THE ASI APP OR THE FUSION GO APP ONCE AND
 NEVER USE IT AGAIN. IF THEY WANT TO CHECK THE ACTIVITY STATUS OF
 THE GYM, THEY HAVE TO LEAVE THE APP AND GO TO A DIFFERENT
 WEBSITE, WHICH IS SUPER INCONVENIENT. OUR APP FIXES THAT PROBLEM
 BY INTEGRATING ALL OF THOSE INTO ONE APP. OUR APP ALSO
 IMPLEMENTS A FEATURE THAT ALLOWS STUDENTS TO GENERATE WORKOUTS
-THAT ARE TAILORED TO THEIR FITNESS GOALS. TARGET AUDIENCE: WHO
-ARE THE STAKEHOLDERS? THE STAKEHOLDERS ARE CAL POLY STUDENTS WHO
-GO TO THE REC CENTER OFTEN SCOPE: WHAT IS THE SCOPE OF THIS
-PROJECT? CAL POLY USER STORIES USER STORIES FOLLOW THE FORMAT:
-"AS A [TYPE OF USER], I WANT TO [ACTION] SO THAT
-[VALUE/BENEFIT]."... US-01: AUTHENTICATION US-02: STORE
-WORKOUT_LOG. US-03: SEARCH HISTORY ID REQUIREMENT PRIORITY US-01
-As a user, I want to authenticate via username and password. 2
-US-02 As a user, I want to store workout information 1 US-03 As
-a user, I want to search workout history 3 US-04 As a user, I
-want to add new workout types. 4 US-05 “As a student, I want to
-have a place where I have everything I need combined into one,
-so I can conveniently make and schedule workouts, while being
-able to access relevant Rec Center information.” (Alexa) 5 US-06
-“As an employee at the Rec Center, I want to be able to see who
-is checking in so that I can ensure they have access to the gym”
-(Esmeralda) 11 US-07 “As a manager I want to be able to have a
-live list of who has checked in so that I know who is on site in
-case of an emergency.” (Alexa) 6 US-08 “As a customer, I want to
-be able to see how busy the gym is currently so that I can visit
-the gym during less crowded times” (Esmeralda) 9 US-09 “As a
-customer, I want to be able to track my attendance at the gym so
-that I can see my progress.”(Alexa) 10 US-10 “As a customer, I
-want to have the option to get alerts from the app reminding me
-to go to the gym so that I can feel motivated to go” (Esmeralda)
-7 US-11 “As a frequent gym member, I want to find someone to
-work out with so that I can get a spot when I am bench
-pressing.”(Victor) 8 US-12 “As a dedicated gym bro, I want an
-app that helps give me accurate workouts so that I can get the
-most out of my workouts.”(Victor) 13 US-13 “As a student, I want
-the app not to log me out after every week so that it is
-convenient and easy to use.”(Victor) 14 US-14 “As a gym bro, I
-want to see how heavy I lifted 2 weeks ago, so that I can
-compare myself to me 2 weeks ago. “(Victor) 12 US-15 “As a
-frequent gym member, I want to be able to view the schedule of
-ASI workout classes so that I can plan when I can attend.
-(Maddie)” 16 US-16 “As a club board member, I want to be able to
-easily schedule a time to book workout rooms so that there are
-no conflicts and the schedule is easily accessible. (Maddie)” 17
-US-17 “As a manager, I want to be able to view the crowd levels
-so that I can plan employee schedules more accurately and when
-to reset or clean the equipment. (Maddie)” 15
+THAT ARE TAILORED TO THEIR FITNESS GOALS.
 
-FUNCTIONAL REQUIREMENTS THE SYSTEM SHALL ID REQUIREMENT PRIORITY
-FR-01 The system will authenticate users via username and
-password / One time password. 2 FR-02 The system shall display
-the current gym crowd level. 1 FR-03 The system shall send
-workout reminders. 3 FR-04 Allow users to add/ update new
-workout types. 4
+TARGET AUDIENCE: WHO ARE THE STAKEHOLDERS? THE STAKEHOLDERS ARE
+CAL POLY STUDENTS WHO GO TO THE REC CENTER OFTEN SCOPE: WHAT IS
+THE SCOPE OF THIS PROJECT? CAL POLY
+
+2. USER STORIES USER STORIES FOLLOW THE FORMAT: "AS A [TYPE OF
+   USER], I WANT TO [ACTION] SO THAT [VALUE/BENEFIT]."... US-01:
+   AUTHENTICATION: As a user, I want to authenticate via
+   username and password. 2 US-02: STORE WORKOUT_LOG: As a user,
+   I want to store workout information 1 US-03: SEARCH HISTORY
+   ID REQUIREMENT PRIORITY: As a user, I want to search workout
+   history 3 US-04 As a user, I want to add new workout types. 4
+   US-05 “As a student, I want to have a place where I have
+   everything I need combined into one, so I can conveniently
+   make and schedule workouts, while being able to access
+   relevant Rec Center information.” (Alexa) 5 US-06 “As an
+   employee at the Rec Center, I want to be able to see who is
+   checking in so that I can ensure they have access to the gym”
+   (Esmeralda) 11 US-07 “As a manager I want to be able to have
+   a live list of who has checked in so that I know who is on
+   site in case of an emergency.” (Alexa) 6 US-08 “As a
+   customer, I want to be able to see how busy the gym is
+   currently so that I can visit the gym during less crowded
+   times” (Esmeralda) 9 US-09 “As a customer, I want to be able
+   to track my attendance at the gym so that I can see my
+   progress.”(Alexa) 10 US-10 “As a customer, I want to have the
+   option to get alerts from the app reminding me to go to the
+   gym so that I can feel motivated to go” (Esmeralda) 7 US-11
+   “As a frequent gym member, I want to find someone to work out
+   with so that I can get a spot when I am bench
+   pressing.”(Victor) 8 US-12 “As a dedicated gym bro, I want an
+   app that helps give me accurate workouts so that I can get
+   the most out of my workouts.”(Victor) 13 US-13 “As a student,
+   I want the app not to log me out after every week so that it
+   is convenient and easy to use.”(Victor) 14 US-14 “As a gym
+   bro, I want to see how heavy I lifted 2 weeks ago, so that I
+   can compare myself to me 2 weeks ago. “(Victor) 12 US-15 “As
+   a frequent gym member, I want to be able to view the schedule
+   of ASI workout classes so that I can plan when I can attend.
+   (Maddie)” 16 US-16 “As a club board member, I want to be able
+   to easily schedule a time to book workout rooms so that there
+   are no conflicts and the schedule is easily accessible.
+   (Maddie)” 17 US-17 “As a manager, I want to be able to view
+   the crowd levels so that I can plan employee schedules more
+   accurately and when to reset or clean the equipment.
+   (Maddie)” 15
+
+3. FUNCTIONAL REQUIREMENTS THE SYSTEM SHALL ID REQUIREMENT
+   PRIORITY FR-01 The system will authenticate users via
+   username and password / One time password. 2 FR-02 The system
+   shall display the current gym crowd level. 1 FR-03 The system
+   shall send workout reminders. 3 FR-04 Allow users to add/
+   update new workout types. 4
 
 4. NON-FUNCTIONAL REQUIREMENTS INTEGRITY: HANDLING ERRORS AND
    BAD DATA SECURITY: IMPLEMENT BCRYPT FOR PASSWORD HASHING AND
@@ -188,6 +196,7 @@ workout types. 4
    generated REST tables through its database. The frontend
    receives these endpoints through the Supabase JavaScript
    client to retrieve, create, update, and delete data.
+
    DATABASE: SUPABASE(POSTGRESQL) Base URL:
    https://ekpytpnelhidxwfetocg.supabase.co
 
