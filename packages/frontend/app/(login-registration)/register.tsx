@@ -40,6 +40,10 @@ export default function RegisterScreen() {
       setMessage("Please fill in all three fields.");
       return;
     }
+    if (!email.toLowerCase().endsWith("@calpoly.edu")) {
+      setMessage("Please enter a Cal Poly email");
+      return;
+    }
 
     if (password !== confirmPassword) {
       setMessage("Passwords do not match.");
@@ -281,7 +285,7 @@ export default function RegisterScreen() {
           {message ? (
             <Text
               accessibilityLiveRegion="polite"
-              style={styles.message}>
+              style={styles.isError}>
               {message}
             </Text>
           ) : null}
@@ -443,5 +447,9 @@ const styles = StyleSheet.create({
     minHeight: 56,
     alignItems: "center",
     justifyContent: "center"
+  },
+  isError: {
+    color: palette.danger,
+    marginBottom: 20
   }
 });
