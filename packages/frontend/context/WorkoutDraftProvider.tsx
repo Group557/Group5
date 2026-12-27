@@ -35,6 +35,8 @@ type WorkoutDraftContextValue = {
   createSet: () => WorkoutSet;
   resetDraft: () => void;
   requestId: string;
+  workoutStartTime: null | number;
+  setWorkoutStartTime: StateSetter<null | number>;
 };
 
 const WorkoutDraftContext =
@@ -51,6 +53,9 @@ export default function WorkoutDraftProvider({
   const [addedExercises, setAddedExercises] = useState<
     WorkoutExercise[]
   >([]);
+  const [workoutStartTime, setWorkoutStartTime] = useState<
+    null | number
+  >(null);
 
   const nextSetId = useRef(1);
 
@@ -74,6 +79,7 @@ export default function WorkoutDraftProvider({
     setDescription("");
     setAddedExercises([]);
     setRequestId(Crypto.randomUUID());
+    setWorkoutStartTime(null);
   };
 
   return (
@@ -89,7 +95,9 @@ export default function WorkoutDraftProvider({
         setAddedExercises,
         createSet,
         resetDraft,
-        requestId
+        requestId,
+        workoutStartTime,
+        setWorkoutStartTime
       }}>
       {children}
     </WorkoutDraftContext.Provider>

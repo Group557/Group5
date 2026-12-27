@@ -17,6 +17,7 @@ import {
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import Timer from "../../../components/ui/Timer";
 import AddExerciseModal from "../../../components/workout/add_exercise_modal";
 
 import {
@@ -155,6 +156,7 @@ export default function AddWorkoutScreen() {
         </Pressable>
 
         <Text style={globalStyles.pageTitle}>New Workout</Text>
+        <Timer></Timer>
         <Text style={[globalStyles.subtitle, styles.headerGap]}>
           Build a workout that fits your goals !
         </Text>

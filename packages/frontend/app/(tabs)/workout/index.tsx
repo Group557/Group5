@@ -2,6 +2,8 @@ import ScreenHeader from "@/components/ui/ScreenHeader";
 import { globalStyles } from "@/constants/globalStyles";
 import { palette } from "@/constants/theme";
 import { useAuth } from "@/context/AuthProvider";
+import { useWorkoutDraft } from "@/context/WorkoutDraftProvider";
+
 import {
   getWorkoutExerciseVisibility,
   toggleWorkoutExerciseVisibility
@@ -56,6 +58,9 @@ export default function WorkoutHomePage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+
+  const { workoutStartTime, setWorkoutStartTime } =
+    useWorkoutDraft();
 
   useFocusEffect(
     useCallback(() => {
@@ -114,6 +119,9 @@ export default function WorkoutHomePage() {
   );
 
   const handleCreateWorkout = () => {
+    if (workoutStartTime === null) {
+      setWorkoutStartTime(Date.now());
+    }
     router.push("/workout/add-workout");
   };
 
@@ -200,9 +208,9 @@ export default function WorkoutHomePage() {
       style={globalStyles.screen}
       contentContainerStyle={globalStyles.screenContent}>
       <ScreenHeader
-        eyebrow="TRAINING HUB"
+        eyebrow=""
         title="My Workouts"
-        subtitle="Create and organize your workouts"
+        subtitle="Start your Workout"
       />
 
       {/* Buttons */}
@@ -214,7 +222,7 @@ export default function WorkoutHomePage() {
           ]}
           onPress={handleCreateWorkout}>
           <Text style={globalStyles.primaryButtonText}>
-            Create Workout
+            Create New Workout
           </Text>
         </Pressable>
       </View>

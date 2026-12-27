@@ -51,6 +51,10 @@ export default function HomeScreen() {
       setMessage("Please enter your email and password.");
       return;
     }
+    if (!email.toLowerCase().endsWith("@calpoly.edu")) {
+      setMessage("Please enter a Cal Poly email");
+      return;
+    }
 
     const { data, error } = await signIn(email, password);
 
